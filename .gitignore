@@ -1,0 +1,4 @@
+build/
+videos_4k/
+*.log
+.DS_Store

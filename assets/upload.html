@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ArtFrame TV — Загрузка</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --card: rgba(255,255,255,0.06);
+    --card-border: rgba(255,255,255,0.12);
+    --text: rgba(255,255,255,0.95);
+    --muted: rgba(255,255,255,0.56);
+    --accent: #ffffff;
+    --ok: #34d399;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: radial-gradient(circle at 50% -10%, #1c2230 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Roboto", system-ui, sans-serif;
+    min-height: 100vh;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .brand { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+  .badge {
+    font-size: 11px; color: var(--ok); background: rgba(52,211,153,0.14);
+    border: 1px solid rgba(52,211,153,0.3); padding: 4px 10px; border-radius: 999px;
+  }
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--card-border);
+    padding: 4px; border-radius: 14px; margin-bottom: 18px;
+  }
+  .tab {
+    border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500;
+    padding: 11px 10px; border-radius: 10px; cursor: pointer; transition: all 0.2s;
+  }
+  .tab.on { background: #ffffff; color: #0b0d12; font-weight: 600; }
+
+  .panel { display: none; }
+  .panel.on { display: block; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 18px; padding: 16px; margin-bottom: 16px;
+    backdrop-filter: blur(16px);
+  }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-bottom: 12px; }
+
+  .drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 28px 16px; border-radius: 14px;
+    border: 1.5px dashed rgba(255,255,255,0.24); background: rgba(255,255,255,0.03);
+    cursor: pointer; text-align: center; transition: background 0.2s, border-color 0.2s;
+  }
+  .drop:active { background: rgba(255,255,255,0.08); border-color: #fff; }
+  .drop svg { width: 34px; height: 34px; opacity: 0.85; }
+  .drop strong { font-size: 15px; font-weight: 600; }
+  .drop span { font-size: 12px; color: var(--muted); }
+  #fileInput { display: none; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%; background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.16);
+    color: #fff; border-radius: 12px; padding: 12px 13px; font-size: 15px; outline: none;
+  }
+  .field input:focus { border-color: rgba(255,255,255,0.55); }
+
+  .seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px;
+  }
+  .seg button {
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
+    color: var(--muted); border-radius: 11px; padding: 10px; font-size: 13.5px; font-weight: 500;
+    cursor: pointer;
+  }
+  .seg button.on { background: rgba(255,255,255,0.16); color: #fff; border-color: rgba(255,255,255,0.45); font-weight: 600; }
+
+  .btn {
+    width: 100%; border: 0; border-radius: 13px; padding: 13px 16px;
+    background: #ffffff; color: #0b0d12; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+
+  .status {
+    min-height: 20px; font-size: 13px; text-align: center; margin-top: 10px; color: var(--muted);
+  }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--err); }
+
+  .art-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .art-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 14px; overflow: hidden;
+  }
+  .art-card img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; background: #141820; }
+  .art-meta { padding: 8px 10px; }
+  .art-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+  .row-btns { display: flex; gap: 6px; }
+  .mini {
+    flex: 1; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+    color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  .mini.del { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.3); color: #fca5a5; flex: 0 0 auto; }
+
+  .scene-list { display: flex; flex-direction: column; gap: 9px; }
+  .scene-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 13px; padding: 11px 12px;
+  }
+  .scene-info { min-width: 0; flex: 1; }
+  .scene-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scene-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .empty { font-size: 13px; color: var(--muted); text-align: center; padding: 14px 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="brand">ArtFrame TV</div>
+    <div class="badge">Подключено к ТВ</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" id="tabArt" onclick="setTab('art')">Фото / Картины</button>
+    <button class="tab" id="tabScenes" onclick="setTab('scenes')">Сцены / HTML</button>
+  </div>
+
+  <!-- TAB 1: UPLOAD PHOTO / PAINTING -->
+  <div class="panel on" id="panelArt">
+    <div class="card">
+      <div class="card-title">Загрузить фото на телевизор</div>
+      <div class="hint">Выбери одно или несколько фото с телефона — они сразу появятся в рамке на экране ТВ в высоком качестве.</div>
+      <div class="field">
+        <label>Название (необязательно)</label>
+        <input id="artTitle" type="text" placeholder="Например: Карпаты, Семейное фото">
+      </div>
+      <label class="drop" for="fileInput" id="dropZone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <strong>Выбрать фото из галереи</strong>
+        <span>JPEG, PNG, HEIC · сразу на экран ТВ</span>
+      </label>
+      <input id="fileInput" type="file" accept="image/*" multiple>
+      <div class="status" id="artStatus"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Мои загруженные фото</div>
+      <div id="artList" class="art-grid"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: ADD YOUTUBE OR HTML PAGE SCENE -->
+  <div class="panel" id="panelScenes">
+    <div class="card">
+      <div class="card-title">Добавить свою сцену</div>
+      <div class="seg">
+        <button class="on" id="modeYt" onclick="setSceneMode('youtube')">YouTube видео (4K)</button>
+        <button id="modeWeb" onclick="setSceneMode('web')">HTML / Веб-страница</button>
+      </div>
+
+      <div class="field">
+        <label id="urlLabel">Ссылка на YouTube видео</label>
+        <input id="sceneUrl" type="url" placeholder="https://youtu.be/... или youtube.com/watch?v=...">
+      </div>
+      <div class="field">
+        <label>Название сцены</label>
+        <input id="sceneName" type="text" placeholder="Например: Океан 4K, Камин в горах">
+      </div>
+      <div class="field" id="startField">
+        <label>Начать с секунды (необязательно, чтобы пропустить заставку)</label>
+        <input id="sceneStart" type="number" min="0" value="0" placeholder="0">
+      </div>
+
+      <button class="btn" id="btnAddScene" onclick="addScene()">Добавить и открыть на ТВ</button>
+      <div class="status" id="sceneStatus"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Мои добавленные сцены</div>
+      <div id="sceneList" class="scene-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let sceneMode = 'youtube';
+
+function setTab(t) {
+  const isArt = t === 'art';
+  document.getElementById('tabArt').classList.toggle('on', isArt);
+  document.getElementById('tabScenes').classList.toggle('on', !isArt);
+  document.getElementById('panelArt').classList.toggle('on', isArt);
+  document.getElementById('panelScenes').classList.toggle('on', !isArt);
+}
+
+function setSceneMode(m) {
+  sceneMode = m;
+  const isYt = m === 'youtube';
+  document.getElementById('modeYt').classList.toggle('on', isYt);
+  document.getElementById('modeWeb').classList.toggle('on', !isYt);
+  document.getElementById('urlLabel').textContent = isYt ? 'Ссылка на YouTube видео' : 'Ссылка на HTML-страницу или виджет';
+  document.getElementById('sceneUrl').placeholder = isYt
+    ? 'https://youtu.be/... или youtube.com/watch?v=...'
+    : 'https://... (часы, дашборд, погода, HTML-страница)';
+  document.getElementById('sceneName').placeholder = isYt
+    ? 'Например: Океан 4K, Дождь за окном'
+    : 'Например: Умный дом, Живые часы, Крипто-табло';
+  document.getElementById('startField').style.display = isYt ? 'block' : 'none';
+}
+
+function setStatus(id, msg, cls) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+// Resize image smoothly on the phone (handles HEIC/48MP iPhone photos effortlessly!)
+function resizeToBase64(file, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      let w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+      const scale = Math.min(1, maxDim / Math.max(w, h));
+      w = Math.max(1, Math.round(w * scale));
+      h = Math.max(1, Math.round(h * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = c.toDataURL('image/jpeg', quality);
+      resolve(dataUrl.split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('Не удалось прочитать изображение')); };
+    img.src = objUrl;
+  });
+}
+
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  const customTitle = document.getElementById('artTitle').value.trim();
+  let okCount = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    setStatus('artStatus', 'Обработка и отправка (' + (i + 1) + '/' + files.length + ')…', '');
+    try {
+      const fullB64 = await resizeToBase64(f, 2560, 0.89);
+      const thumbB64 = await resizeToBase64(f, 320, 0.78);
+      const baseName = (f.name || 'Фото').replace(/\.[^.]+$/, '');
+      const title = customTitle ? (files.length > 1 ? customTitle + ' ' + (i + 1) : customTitle) : baseName;
+      const r = await fetch('/api/upload-art', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title, artist: 'Мои фото', image: fullB64, thumb: thumbB64 })
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      okCount++;
+    } catch (err) {
+      setStatus('artStatus', 'Ошибка: ' + err.message, 'err');
+      return;
+    }
+  }
+  document.getElementById('artTitle').value = '';
+  e.target.value = '';
+  setStatus('artStatus', okCount > 1 ? ('Загружено фото: ' + okCount + ' — уже на ТВ!') : 'Фото загружено и открыто на ТВ!', 'ok');
+  refreshData();
+});
+
+async function addScene() {
+  const url = document.getElementById('sceneUrl').value.trim();
+  const name = document.getElementById('sceneName').value.trim();
+  const startSec = parseInt(document.getElementById('sceneStart').value || '0', 10) || 0;
+  if (!url) { setStatus('sceneStatus', 'Вставь ссылку!', 'err'); return; }
+  const btn = document.getElementById('btnAddScene');
+  btn.disabled = true;
+  setStatus('sceneStatus', 'Добавляю на телевизор…', '');
+  try {
+    const r = await fetch('/api/add-scene', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: sceneMode, url: url, name: name, startSec: startSec })
+    });
+    const d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status));
+    document.getElementById('sceneUrl').value = '';
+    document.getElementById('sceneName').value = '';
+    document.getElementById('sceneStart').value = '0';
+    setStatus('sceneStatus', 'Сцена «' + (d.name || 'Новая') + '» добавлена и включена на ТВ!', 'ok');
+    refreshData();
+  } catch (err) {
+    setStatus('sceneStatus', 'Ошибка: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function selectOnTv(kind, id) {
+  await fetch('/api/select?kind=' + encodeURIComponent(kind) + '&id=' + encodeURIComponent(id), { method: 'POST' });
+  setStatus(kind === 'art' ? 'artStatus' : 'sceneStatus', 'Переключено на экране ТВ!', 'ok');
+}
+
+async function deleteArt(id) {
+  await fetch('/api/delete-art?id=' + encodeURIComponent(id), { method: 'POST' });
+  refreshData();
+}
+
+async function deleteScene(id) {
+  await fetch('/api/delete-scene?id=' + encodeURIComponent(id), { method: 'POST' });
+  refreshData();
+}
+
+async function refreshData() {
+  try {
+    const r = await fetch('/api/data?t=' + Date.now());
+    const d = await r.json();
+    const arts = d.artworks || [];
+    const scenes = d.scenes || [];
+
+    const artEl = document.getElementById('artList');
+    if (!arts.length) {
+      artEl.innerHTML = '<div class="empty" style="grid-column:1/-1">Пока нет загруженных фото</div>';
+    } else {
+      artEl.innerHTML = arts.map(a =>
+        '<div class="art-card">' +
+          '<img src="/user/art/' + esc(a.thumb || a.file) + '" loading="lazy">' +
+          '<div class="art-meta">' +
+            '<div class="art-name">' + esc(a.title) + '</div>' +
+            '<div class="row-btns">' +
+              '<button class="mini" onclick="selectOnTv(\'art\',\'' + esc(a.id) + '\')">На экран</button>' +
+              '<button class="mini del" onclick="deleteArt(\'' + esc(a.id) + '\')">✕</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      ).join('');
+    }
+
+    const scEl = document.getElementById('sceneList');
+    if (!scenes.length) {
+      scEl.innerHTML = '<div class="empty">Пока нет добавленных сцен</div>';
+    } else {
+      scEl.innerHTML = scenes.map(s =>
+        '<div class="scene-item">' +
+          '<div class="scene-info">' +
+            '<div class="scene-name">' + esc(s.name) + '</div>' +
+            '<div class="scene-sub">' + esc(s.type === 'youtube' ? ('YouTube 4K · ' + s.ytId) : s.url) + '</div>' +
+          '</div>' +
+          '<div class="row-btns">' +
+            '<button class="mini" onclick="selectOnTv(\'scene\',\'' + esc(s.id) + '\')">Включить</button>' +
+            '<button class="mini del" onclick="deleteScene(\'' + esc(s.id) + '\')">✕</button>' +
+          '</div>' +
+        '</div>'
+      ).join('');
+    }
+  } catch (e) {}
+}
+
+if (location.hash === '#scenes') setTab('scenes');
+refreshData();
+</script>
+</body>
+</html>

@@ -1,0 +1,1538 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ArtFrame TV</title>
+<style>
+  :root {
+    --mat-bg: #f3efe6;
+    --mat-bevel: #ddd6c7;
+    --blur-bg: rgba(18, 20, 26, 0.44);
+    --blur-bg-strong: rgba(16, 18, 24, 0.56);
+    --blur-border: rgba(255, 255, 255, 0.16);
+    --text: rgba(255, 255, 255, 0.94);
+    --muted: rgba(255, 255, 255, 0.58);
+    --subtle: rgba(255, 255, 255, 0.10);
+    --up: rgba(167, 243, 208, 0.92);
+    --dn: rgba(254, 202, 202, 0.92);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: #07080b; color: var(--text);
+    font-family: "Roboto", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  html.video-mode, body.video-mode,
+  html.web-mode, body.web-mode {
+    background: transparent !important;
+  }
+
+  #stage {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    transition: transform 2s ease, filter 0.45s ease;
+  }
+
+  /* Subtle Art Mode Matte Tone */
+  body.art-tone-matte #galleryLayer { filter: brightness(0.94) contrast(0.96) saturate(0.95) sepia(0.04); }
+  body.art-tone-vivid #galleryLayer { filter: none; }
+  body.art-tone-night #galleryLayer { filter: brightness(0.72) contrast(0.94) sepia(0.07); }
+
+  #sceneCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: none;
+  }
+
+  /* =========================================================================
+     EDGE-TO-EDGE FRAME SYSTEM: 4 SIZES × 8 MATERIALS (WOOD / PLASTIC / METAL)
+     ========================================================================= */
+  #galleryLayer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: none; align-items: center; justify-content: center;
+    background: #101114;
+  }
+  #galleryLayer.active { display: flex; }
+
+  /* Outer real 3D mitered gallery frame filling 100% edge-to-edge */
+  .frame-shell {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 0;
+    border-image-slice: 64;
+    border-image-repeat: stretch;
+    transition: border-width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Inner museum mat board inside the frame */
+  .mat-board {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--mat-bg);
+    transition: padding 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease, box-shadow 0.35s ease;
+  }
+  .mat-board::before {
+    content: "";
+    position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse 85% 65% at 50% 18%, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0) 64%, rgba(0,0,0,0.12) 100%);
+  }
+
+  /* Artwork recessed opening */
+  .art-wrap {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    background: #161618; z-index: 3;
+    transition: box-shadow 0.35s ease;
+  }
+  .art-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0;
+    transition: opacity 0.85s ease;
+  }
+  .art-img.show { opacity: 1; }
+
+  /* --- 9 FRAME SIZES & MAT PROPORTIONS --- */
+  body.fsize-large .frame-shell          { border-width: 44px; }
+  body.fsize-large .mat-board            { padding: 7vh 9vw; box-shadow: inset 0 8px 26px rgba(0,0,0,0.48); }
+  body.fsize-large .art-wrap             { box-shadow: inset 0 7px 22px rgba(0,0,0,0.45), 0 0 0 2.5px var(--mat-bevel); }
+
+  body.fsize-large-nopad .frame-shell    { border-width: 44px; }
+  body.fsize-large-nopad .mat-board      { padding: 0; box-shadow: inset 0 8px 26px rgba(0,0,0,0.52); }
+  body.fsize-large-nopad .mat-board::before { display: none; }
+  body.fsize-large-nopad .art-wrap       { box-shadow: inset 0 8px 26px rgba(0,0,0,0.55); }
+
+  body.fsize-medium .frame-shell         { border-width: 30px; }
+  body.fsize-medium .mat-board           { padding: 4.2vh 5.4vw; box-shadow: inset 0 6px 20px rgba(0,0,0,0.44); }
+  body.fsize-medium .art-wrap            { box-shadow: inset 0 5px 16px rgba(0,0,0,0.42), 0 0 0 2px var(--mat-bevel); }
+
+  body.fsize-medium-nopad .frame-shell   { border-width: 30px; }
+  body.fsize-medium-nopad .mat-board     { padding: 0; box-shadow: inset 0 6px 20px rgba(0,0,0,0.50); }
+  body.fsize-medium-nopad .mat-board::before { display: none; }
+  body.fsize-medium-nopad .art-wrap      { box-shadow: inset 0 6px 20px rgba(0,0,0,0.54); }
+
+  body.fsize-compact .frame-shell        { border-width: 22px; }
+  body.fsize-compact .mat-board          { padding: 2.1vh 2.8vw; box-shadow: inset 0 5px 16px rgba(0,0,0,0.42); }
+  body.fsize-compact .art-wrap           { box-shadow: inset 0 4px 14px rgba(0,0,0,0.40), 0 0 0 1.5px var(--mat-bevel); }
+
+  body.fsize-compact-nopad .frame-shell  { border-width: 22px; }
+  body.fsize-compact-nopad .mat-board    { padding: 0; box-shadow: inset 0 5px 18px rgba(0,0,0,0.48); }
+  body.fsize-compact-nopad .mat-board::before { display: none; }
+  body.fsize-compact-nopad .art-wrap     { box-shadow: inset 0 5px 18px rgba(0,0,0,0.52); }
+
+  body.fsize-small .frame-shell          { border-width: 13px; }
+  body.fsize-small .mat-board            { padding: 0; box-shadow: inset 0 4px 14px rgba(0,0,0,0.46); }
+  body.fsize-small .mat-board::before    { display: none; }
+  body.fsize-small .art-wrap             { box-shadow: inset 0 4px 14px rgba(0,0,0,0.50); }
+
+  body.fsize-museum .frame-shell         { border-width: 18px; }
+  body.fsize-museum .mat-board           { padding: 11vh 14vw; box-shadow: inset 0 6px 22px rgba(0,0,0,0.42); }
+  body.fsize-museum .art-wrap            { box-shadow: inset 0 6px 20px rgba(0,0,0,0.46), 0 0 0 2.5px var(--mat-bevel); }
+
+  body.fsize-none .frame-shell           { border-width: 0 !important; border-image-source: none !important; background: #000 !important; }
+  body.fsize-none .mat-board             { padding: 0 !important; background: #000 !important; box-shadow: none !important; }
+  body.fsize-none .mat-board::before     { display: none; }
+  body.fsize-none .art-wrap              { box-shadow: none !important; }
+
+  /* Pure Passe-Partout removes outer moulding so paper mat fills 100% edge-to-edge */
+  body.fmat-matte .frame-shell                  { border-width: 0 !important; border-image-source: none !important; }
+  body.fmat-matte .mat-board::before            { display: block; }
+  body.fmat-matte.fsize-none .mat-board::before { display: none; }
+  body.fmat-matte.fsize-large .mat-board        { padding: 11vh 13vw; box-shadow: none; }
+  body.fmat-matte.fsize-large-nopad .mat-board  { padding: 8.5vh 10vw; box-shadow: none; }
+  body.fmat-matte.fsize-medium .mat-board       { padding: 6.5vh 7.5vw; box-shadow: none; }
+  body.fmat-matte.fsize-medium-nopad .mat-board { padding: 5.0vh 6.0vw; box-shadow: none; }
+  body.fmat-matte.fsize-compact .mat-board      { padding: 3.6vh 4.4vw; box-shadow: none; }
+  body.fmat-matte.fsize-compact-nopad .mat-board{ padding: 2.6vh 3.2vw; box-shadow: none; }
+  body.fmat-matte.fsize-small .mat-board        { padding: 1.8vh 2.2vw; box-shadow: none; }
+  body.fmat-matte.fsize-museum .mat-board       { padding: 13vh 16vw; box-shadow: none; }
+
+  /* --- 8 REALISTIC 3D MITERED FRAME MATERIALS --- */
+  body.fmat-oak .frame-shell      { border-image-source: url('frames/frame_oak.png'); }
+  body.fmat-walnut .frame-shell   { border-image-source: url('frames/frame_walnut.png'); }
+  body.fmat-wenge .frame-shell    { border-image-source: url('frames/frame_wenge.png'); }
+  body.fmat-white .frame-shell    { border-image-source: url('frames/frame_white.png'); }
+  body.fmat-black .frame-shell    { border-image-source: url('frames/frame_black.png'); }
+  body.fmat-aluminum .frame-shell { border-image-source: url('frames/frame_aluminum.png'); }
+  body.fmat-brass .frame-shell    { border-image-source: url('frames/frame_brass.png'); }
+  body.fmat-matte .frame-shell    { background: var(--mat-bg); }
+
+  /* Fullscreen YouTube 4K Layer (100% clean, zero YouTube controls/indicators) */
+  #ytLayer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #000; display: none; z-index: 2;
+    pointer-events: none;
+  }
+  #ytLayer.active { display: block; }
+  #ytFrame {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    border: 0; pointer-events: none;
+  }
+
+  /* Subtle video edge scrim */
+  #videoScrim {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    display: none;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.14) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 76%, rgba(0,0,0,0.34) 100%);
+  }
+  body.video-mode #videoScrim { display: block; }
+  /* Avoid Realtek EGL readback crashes in video-mode and keep 60fps smooth in WebGL canvas-mode */
+  body.video-mode .widget,
+  body.video-mode #blurDock,
+  body.video-mode #sceneToast,
+  body.canvas-mode .widget,
+  body.canvas-mode #blurDock,
+  body.canvas-mode #sceneToast {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  body.video-mode .wstyle-blur .widget,
+  body.canvas-mode .wstyle-blur .widget { background: rgba(12, 16, 22, 0.56); }
+  body.video-mode #blurDock,
+  body.canvas-mode #blurDock { background: rgba(12, 16, 22, 0.78); }
+  body.video-mode #sceneToast,
+  body.canvas-mode #sceneToast { background: rgba(12, 16, 22, 0.72); }
+
+  #dimmer {
+    position: fixed; inset: 0; background: #000; opacity: 0;
+    pointer-events: none; z-index: 8; transition: opacity 0.35s ease;
+  }
+
+  /* =========================================================================
+     MONOCHROME TRANSPARENT BLUR WIDGETS (Zero loud colors!)
+     ========================================================================= */
+  #widgetsLayer {
+    position: fixed; inset: 0; z-index: 14; pointer-events: none;
+  }
+  #widgetsLayer.wstyle-hidden { display: none; }
+  .widget { position: absolute; transition: all 0.28s ease; }
+  .widget.off { display: none !important; }
+
+  /* Mode 1: Frosted Glass Blur (Default — pure monochrome translucency) */
+  .wstyle-blur .widget {
+    background: var(--blur-bg);
+    border: 1px solid var(--blur-border);
+    backdrop-filter: blur(28px) saturate(150%);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    border-radius: 18px;
+    padding: 14px 20px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+  }
+  /* Mode 2: Clean Borderless (Ultra-minimal floating text) */
+  .wstyle-clean .widget {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0;
+    text-shadow: 0 2px 16px rgba(0,0,0,0.78), 0 1px 3px rgba(0,0,0,0.9);
+  }
+  .wstyle-clean #wCal {
+    background: rgba(16, 18, 24, 0.38);
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(22px);
+    padding: 12px 15px;
+    border-radius: 16px;
+    text-shadow: none;
+  }
+
+  /* Widget positions (generous clean corner spacing) */
+  #wClock   { top: 34px; left: 42px; }
+  #wWeather { top: 34px; right: 42px; text-align: right; }
+  #wCrypto  { bottom: 34px; left: 42px; }
+  #wCal     { bottom: 34px; right: 42px; width: 256px; }
+
+  .clock-time {
+    font-size: 46px; font-weight: 300; letter-spacing: -0.02em; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock-date {
+    margin-top: 5px; font-size: 13.5px; font-weight: 400; color: var(--muted);
+    text-transform: capitalize;
+  }
+
+  .weather-top { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  .weather-svg { width: 28px; height: 28px; stroke: rgba(255,255,255,0.88); }
+  .weather-temp { font-size: 36px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+  .weather-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+
+  /* Crypto widget: sleek horizontal monochrome ticker */
+  .crypto-grid { display: flex; align-items: center; gap: 20px; font-variant-numeric: tabular-nums; }
+  .coin-item { display: flex; flex-direction: column; gap: 2px; }
+  .coin-top { display: flex; align-items: baseline; gap: 7px; }
+  .coin-sym { font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
+  .coin-chg { font-size: 11.5px; font-weight: 500; }
+  .coin-chg.up { color: var(--up); }
+  .coin-chg.dn { color: var(--dn); }
+  .coin-price { font-size: 16.5px; font-weight: 500; color: var(--text); }
+
+  /* Calendar widget: clean monochrome grid */
+  .cal-title {
+    font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.86);
+    text-transform: capitalize; margin-bottom: 8px;
+    display: flex; justify-content: space-between; letter-spacing: 0.02em;
+  }
+  .cal-title span:last-child { color: var(--muted); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12px; }
+  .cal-dow { font-size: 10px; font-weight: 500; color: var(--muted); padding-bottom: 3px; }
+  .cal-day { padding: 3.5px 0; border-radius: 7px; font-weight: 400; color: rgba(255,255,255,0.86); font-variant-numeric: tabular-nums; }
+  .cal-day.wknd { color: rgba(255,255,255,0.52); }
+  .cal-day.empty { opacity: 0; }
+  .cal-day.today { background: rgba(255,255,255,0.92); color: #111318; font-weight: 700; }
+
+  /* Subtle floating toast */
+  #sceneToast {
+    position: fixed; top: 28px; left: 50%; transform: translateX(-50%);
+    z-index: 35; pointer-events: none;
+    background: var(--blur-bg-strong);
+    border: 1px solid var(--blur-border);
+    backdrop-filter: blur(28px);
+    padding: 8px 22px; border-radius: 999px;
+    font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.94);
+    opacity: 0; transition: opacity 0.25s ease;
+    white-space: nowrap;
+  }
+  #sceneToast.show { opacity: 1; }
+
+
+  /* =========================================================================
+     MODERN FROSTED-GLASS BLUR NAVIGATION DOCK (Monochrome Spatial TV UI)
+     ========================================================================= */
+  #blurDock {
+    position: fixed; left: 36px; right: 36px; bottom: 26px; z-index: 50;
+    background: rgba(16, 18, 24, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(40px) saturate(170%);
+    -webkit-backdrop-filter: blur(40px) saturate(170%);
+    border-radius: 26px;
+    padding: 18px 24px 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    transform: translateY(125%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #blurDock.open { transform: translateY(0); }
+
+  .dock-header {
+    display: flex; align-items: center;
+    margin-bottom: 14px;
+  }
+  .dock-tabs {
+    width: 100%;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 4px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .d-tab {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 8px 12px; border-radius: 999px;
+    font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.68);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .d-tab svg { width: 16px; height: 16px; opacity: 0.82; }
+  .d-tab.active { color: #fff; background: rgba(255, 255, 255, 0.14); }
+  .d-tab.focus  { color: #111318; background: rgba(255, 255, 255, 0.95); }
+  .d-tab.focus svg { opacity: 1; }
+
+  .dock-strip {
+    display: flex; align-items: center; gap: 14px;
+    height: 124px;
+    overflow-x: auto; overflow-y: hidden;
+    padding: 10px 24px;
+    margin: 0 -12px;
+    scroll-padding-inline: 24px;
+    scrollbar-width: none;
+  }
+  .dock-strip::-webkit-scrollbar { display: none; }
+
+  /* Painting Thumbnail Tile — identical 104px height to option tiles so dock NEVER jumps! */
+  .tile-art {
+    flex: 0 0 170px; height: 104px; border-radius: 14px; overflow: hidden;
+    position: relative; background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.12);
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .tile-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile-art .t-cap {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 18px 10px 7px;
+    background: linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) 100%);
+    font-size: 11.5px; font-weight: 500; color: rgba(255,255,255,0.92);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tile-art .t-badge {
+    position: absolute; top: 8px; left: 8px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em;
+    padding: 2px 8px; border-radius: 999px;
+    background: rgba(16, 18, 24, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+  .tile-art.focus .t-badge {
+    background: rgba(255, 255, 255, 0.94);
+    color: #111318;
+    border-color: #fff;
+  }
+  .tile-art.selected::after {
+    content: ""; position: absolute; top: 8px; right: 8px;
+    width: 8px; height: 8px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 8px rgba(0,0,0,0.6);
+  }
+  .tile-art.focus {
+    transform: scale(1.035);
+    border-color: rgba(255,255,255,0.96);
+    box-shadow: 0 8px 22px rgba(0,0,0,0.55);
+    z-index: 2;
+  }
+
+  /* Minimalist Option / Frame / Material / Widget Tile — exact same 104px height! */
+  .tile-opt {
+    flex: 0 0 auto; min-width: 152px; height: 104px; border-radius: 14px;
+    padding: 13px 16px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1.5px solid rgba(255, 255, 255, 0.11);
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: all 0.15s ease;
+  }
+  .tile-opt.selected {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.36);
+  }
+  .tile-opt.focus {
+    transform: scale(1.035);
+    background: rgba(255, 255, 255, 0.95);
+    border-color: #fff;
+    color: #111318;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+  }
+  .tile-opt.focus .to-sub,
+  .tile-opt.focus .to-state { color: rgba(17, 19, 24, 0.65); }
+  .tile-opt.focus .to-state.on { background: rgba(17,19,24,0.12); color: #111318; }
+  .tile-opt svg { width: 22px; height: 22px; flex-shrink: 0; }
+  .tile-opt.focus svg { stroke: #111318; }
+  .fish-ico {
+    width: 44px; height: 28px; object-fit: contain; flex-shrink: 0;
+    filter: drop-shadow(0 2px 5px rgba(0,0,0,0.45));
+  }
+
+  .to-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .to-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .to-sub  { font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .to-state {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: rgba(255,255,255,0.10); color: rgba(255,255,255,0.68);
+  }
+  .to-state.on { background: rgba(255,255,255,0.24); color: #fff; }
+
+  /* Visual Frame Size & Material Swatch Icons */
+  .sz-icon {
+    width: 42px; height: 28px; border-radius: 3px;
+    border: 2px solid currentColor; opacity: 0.88;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .sz-in { background: currentColor; opacity: 0.45; border-radius: 1px; }
+  .sz-large         { border-width: 4px; }
+  .sz-large .sz-in  { width: 18px; height: 10px; }
+  .sz-large-nopad         { border-width: 4.5px; }
+  .sz-large-nopad .sz-in  { width: 31px; height: 17px; opacity: 0.55; }
+  .sz-medium        { border-width: 3px; }
+  .sz-medium .sz-in { width: 22px; height: 13px; }
+  .sz-medium-nopad        { border-width: 3px; }
+  .sz-medium-nopad .sz-in { width: 34px; height: 20px; opacity: 0.55; }
+  .sz-compact        { border-width: 2.2px; }
+  .sz-compact .sz-in { width: 28px; height: 17px; }
+  .sz-compact-nopad        { border-width: 2.2px; }
+  .sz-compact-nopad .sz-in { width: 36px; height: 22px; opacity: 0.55; }
+  .sz-small         { border-width: 1.5px; }
+  .sz-small .sz-in  { width: 37px; height: 23px; opacity: 0.55; }
+  .sz-museum        { border-width: 1.8px; }
+  .sz-museum .sz-in { width: 15px; height: 9px; }
+  .sz-none          { border-style: dashed; border-width: 1.5px; }
+  .sz-none .sz-in   { width: 36px; height: 22px; opacity: 0.55; }
+
+  .mat-swatch {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.38);
+    box-shadow: inset 0 2px 5px rgba(0,0,0,0.28);
+  }
+  .tile-opt.focus .mat-swatch { border-color: rgba(17,19,24,0.35); }
+
+  .dock-foot {
+    margin-top: 8px; font-size: 11.5px; color: rgba(255,255,255,0.44);
+    display: flex; justify-content: space-between;
+  }
+
+  /* Custom HTML / Web-page Scene Layer */
+  #webLayer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: none; z-index: 2; background: #07080b;
+  }
+  #webLayer.active { display: block; }
+  #webFrame {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: 0; background: #07080b;
+  }
+
+  /* Monochrome Minimalist QR Upload Modal */
+  #qrModal {
+    position: fixed; inset: 0; z-index: 60;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 8, 12, 0.72);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+  }
+  body.video-mode #qrModal, body.canvas-mode #qrModal {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: rgba(6, 8, 12, 0.90);
+  }
+  #qrModal.open { opacity: 1; pointer-events: auto; }
+  .qr-card {
+    display: flex; align-items: center; gap: 34px;
+    padding: 32px 38px; border-radius: 26px; max-width: 720px;
+    background: rgba(18, 20, 26, 0.88);
+    border: 1px solid rgba(255,255,255,0.16);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+  }
+  .qr-box {
+    flex: 0 0 auto; width: 224px; height: 224px; border-radius: 18px;
+    background: #ffffff; padding: 10px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .qr-box svg { width: 100%; height: 100%; display: block; }
+  .qr-info { flex: 1; min-width: 0; }
+  .qr-kicker {
+    font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: rgba(255,255,255,0.5); margin-bottom: 8px;
+  }
+  .qr-title { font-size: 24px; font-weight: 500; margin-bottom: 12px; color: #fff; }
+  .qr-steps {
+    list-style: none; display: flex; flex-direction: column; gap: 8px;
+    font-size: 14px; color: rgba(255,255,255,0.78); line-height: 1.4; margin-bottom: 18px;
+  }
+  .qr-url {
+    display: inline-block; padding: 8px 14px; border-radius: 10px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    font-family: ui-monospace, monospace; font-size: 14px; color: #fff;
+    margin-bottom: 14px;
+  }
+  .qr-foot { font-size: 12px; color: rgba(255,255,255,0.45); }
+</style>
+</head>
+<body class="art-tone-matte fsize-large fmat-oak">
+<div id="stage">
+  <canvas id="sceneCanvas"></canvas>
+  <div id="ytLayer">
+    <iframe id="ytFrame" tabindex="-1" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <div id="webLayer">
+    <iframe id="webFrame" tabindex="-1" allow="autoplay; fullscreen"></iframe>
+  </div>
+
+  <div id="galleryLayer">
+    <div class="frame-shell">
+      <div class="mat-board">
+        <div class="art-wrap">
+          <img class="art-img" id="artImgA" alt="">
+          <img class="art-img" id="artImgB" alt="">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="videoScrim"></div>
+<div id="dimmer"></div>
+
+<div id="widgetsLayer" class="wstyle-blur">
+  <div class="widget" id="wClock">
+    <div class="clock-time" id="clkHM">00:00</div>
+    <div class="clock-date" id="clkDate">—</div>
+  </div>
+
+  <div class="widget" id="wWeather">
+    <div class="weather-top">
+      <svg class="weather-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+      </svg>
+      <span class="weather-temp" id="wTemp">--°</span>
+    </div>
+    <div class="weather-sub" id="wSub">Днепр</div>
+  </div>
+
+  <div class="widget" id="wCrypto">
+    <div class="crypto-grid" id="cryptoGrid">
+      <div class="coin-item"><div class="coin-sym">BTC / ETH</div><div class="coin-price">…</div></div>
+    </div>
+  </div>
+
+  <div class="widget" id="wCal">
+    <div class="cal-title"><span id="calMonth">Календарь</span><span id="calYear"></span></div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+</div>
+
+<div id="sceneToast"></div>
+
+<!-- Sleek QR Upload Modal -->
+<div id="qrModal">
+  <div class="qr-card">
+    <div class="qr-box" id="qrSvgBox"></div>
+    <div class="qr-info">
+      <div class="qr-kicker">ArtFrame Studio · Wi-Fi</div>
+      <div class="qr-title" id="qrTitle">Загрузка с телефона</div>
+      <ul class="qr-steps" id="qrSteps">
+        <li>1. Открой камеру на телефоне (в одной Wi-Fi сети с ТВ)</li>
+        <li>2. Отсканируй QR-код — откроется страница загрузки</li>
+        <li>3. Загрузи фото, YouTube 4K или ссылку на HTML-виджет</li>
+      </ul>
+      <div class="qr-url" id="qrUrlText">http://192.168.31.144:8787</div>
+      <div class="qr-foot">После загрузки экран ТВ обновится сам · Нажми OK или Назад, чтобы закрыть</div>
+    </div>
+  </div>
+</div>
+
+<!-- Modern Translucent Frosted-Glass Blur Dock -->
+<div id="blurDock">
+  <div class="dock-header">
+    <div class="dock-tabs" id="dockTabs"></div>
+  </div>
+  <div class="dock-strip" id="dockStrip"></div>
+  <div class="dock-foot">
+    <span>↑ ↓ панель &nbsp;·&nbsp; ◄ ► навигация &nbsp;·&nbsp; OK применить &nbsp;·&nbsp; Назад скрыть</span>
+    <span>ArtFrame</span>
+  </div>
+</div>
+
+<script src="qrcode.js?v=1"></script>
+<script>
+(function () {
+  const STORE_KEY = 'artframe_blur_v4';
+
+  const ICONS = {
+    art:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
+    size:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>',
+    mat:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>',
+    scene:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
+    widget: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    clock:  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    crypto: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>',
+    cal:    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    cloud:  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+    glass:  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="4"/><line x1="4" y1="12" x2="20" y2="12"/></svg>',
+    sun:    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>',
+    fish:   '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 12c2.5-4 7-5.5 11.5-3.5 1 .5 2 1.8 2.5 3.5-.5 1.7-1.5 3-2.5 3.5-4.5 2-9 .5-11.5-3.5Z"/><path d="M6.5 12 3 8.5v7L6.5 12Z"/><circle cx="16.5" cy="11.5" r="0.8" fill="currentColor"/></svg>',
+    flame:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 22c4.2 0 7-3.2 7-7.2 0-3.2-2-5.8-3.8-7.8-.4 1.6-1.4 2.5-2.2 2.8.3-2.9-.8-5.7-3-7.8-.2 2.9-2 5-3.4 6.8C5.6 10.2 5 12.2 5 14.8 5 18.8 7.8 22 12 22Z"/></svg>',
+    stars:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    tv:     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+    cube:   '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>',
+    qr:     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/></svg>',
+    globe:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    plus:   '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+    rock:   '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 19 8.5 7l4.5 5 3-3.5L21 19H3Z"/></svg>',
+    pebble: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="8" cy="15" rx="4.5" ry="3"/><ellipse cx="16.5" cy="14" rx="3.5" ry="2.5"/><ellipse cx="12.5" cy="9.5" rx="2.5" ry="1.8"/></svg>',
+    leaf:   '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21V11"/><path d="M12 13C7 13 4 9 5 4c5 0 9 3 7 9Z"/><path d="M12 15c5 0 8-3.5 7-8-4.5 0-8 2.5-7 8Z"/></svg>',
+    wood:   '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19c4-4 7-7 16-12"/><path d="M9 14c0-3 1-5 3-8"/><path d="M13 11c2 0 4 1 6 3"/></svg>',
+    bub:    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="15" r="4"/><circle cx="16.5" cy="9.5" r="2.5"/><circle cx="15" cy="17.5" r="1.5"/></svg>',
+    spark:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v3m0 12v3M3 12h3m12 0h3m-3.6-5.4-2.1 2.1m-6.6 6.6-2.1 2.1m0-10.8 2.1 2.1m6.6 6.6 2.1 2.1"/><circle cx="12" cy="12" r="2.2"/></svg>',
+    reset:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    vol:    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>',
+    wave:   '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>',
+  };
+
+  const BASE_ARTWORKS = [
+    { id: 'b0', title: 'Кувшинки', artist: 'Клод Моне', year: '1906', url: 'art/art0.jpg', thumb: 'art/t0.jpg' },
+    { id: 'b1', title: 'Большая волна в Канагаве', artist: 'Кацусика Хокусай', year: '1830', url: 'art/art1.jpg', thumb: 'art/t1.jpg' },
+    { id: 'b2', title: 'Спальня в Арле', artist: 'Винсент Ван Гог', year: '1889', url: 'art/art2.jpg', thumb: 'art/t2.jpg' },
+    { id: 'b3', title: 'Утёс в Пурвиле', artist: 'Клод Моне', year: '1882', url: 'art/art3.jpg', thumb: 'art/t3.jpg' },
+    { id: 'b4', title: 'Воскресенье на Гранд-Жатт', artist: 'Жорж Сёра', year: '1884', url: 'art/art4.jpg', thumb: 'art/t4.jpg' },
+    { id: 'b5', title: 'Парижская улица в дождь', artist: 'Гюстав Кайботт', year: '1877', url: 'art/art5.jpg', thumb: 'art/t5.jpg' },
+    { id: 'b6', title: 'Сеть для сельди', artist: 'Уинслоу Хомер', year: '1885', url: 'art/art6.jpg', thumb: 'art/t6.jpg' },
+    { id: 'b7', title: 'Сад поэта', artist: 'Винсент Ван Гог', year: '1888', url: 'art/art7.jpg', thumb: 'art/t7.jpg' },
+    { id: 'b8', title: 'Рыбацкие лодки', artist: 'Уильям Тёрнер', year: '1837', url: 'art/art8.jpg', thumb: 'art/t8.jpg' },
+    { id: 'b9', title: 'Пруд с кувшинками', artist: 'Клод Моне', year: '1917', url: 'art/art9.jpg', thumb: 'art/t9.jpg' },
+    { id: 'b10', title: 'Сад в Венеции', artist: 'Франческо Гварди', year: '1770', url: 'art/art10.jpg', thumb: 'art/t10.jpg' },
+    { id: 'b11', title: 'Лодки в Этрета', artist: 'Клод Моне', year: '1885', url: 'art/art11.jpg', thumb: 'art/t11.jpg' },
+  ];
+
+  // 9 Diverse Frame Sizes & Mat Modes
+  const FRAME_SIZES = [
+    { id: 'large',         name: 'Большая',         sub: 'С паспарту' },
+    { id: 'large-nopad',   name: 'Большая чистая',  sub: 'Без подложки' },
+    { id: 'medium',        name: 'Средняя',         sub: 'С паспарту' },
+    { id: 'medium-nopad',  name: 'Средняя чистая',  sub: 'Без подложки' },
+    { id: 'compact',       name: 'Средне-малая',    sub: 'Тонкое паспарту' },
+    { id: 'compact-nopad', name: 'Средне-малая',    sub: 'Без подложки' },
+    { id: 'small',         name: 'Маленькая',       sub: 'Тонкий профиль' },
+    { id: 'museum',        name: 'Музейная',        sub: 'Широкое паспарту' },
+    { id: 'none',          name: 'Без рамок',       sub: 'На весь экран' },
+  ];
+
+  // 8 Interchangeable Frame Materials (Wood / Plastic / Metal / Passe-Partout)
+  const FRAME_MATERIALS = [
+    { id: 'oak',      name: 'Дуб натуральный', sub: 'Светлое дерево',    swatch: 'linear-gradient(135deg,#d1aa78,#a77844)' },
+    { id: 'walnut',   name: 'Тёмный орех',     sub: 'Благородное дерево',swatch: 'linear-gradient(135deg,#61402a,#331e11)' },
+    { id: 'wenge',    name: 'Венге',           sub: 'Чёрное дерево',     swatch: 'linear-gradient(135deg,#2d2724,#120f0e)' },
+    { id: 'white',    name: 'Белый пластик',   sub: 'Матовый полимер',   swatch: 'linear-gradient(135deg,#f8f8f6,#dcdcd8)' },
+    { id: 'black',    name: 'Чёрный пластик',  sub: 'Матовый графит',    swatch: 'linear-gradient(135deg,#2c2e34,#14161a)' },
+    { id: 'aluminum', name: 'Алюминий',        sub: 'Шлифованный металл',swatch: 'linear-gradient(135deg,#e2e5e9,#a4acb5)' },
+    { id: 'brass',    name: 'Латунь',          sub: 'Матовый металл',    swatch: 'linear-gradient(135deg,#d5be8e,#8e7548)' },
+    { id: 'matte',    name: 'Чистое паспарту', sub: 'Без внешнего багета',swatch: 'linear-gradient(135deg,#f5f1e8,#dfd7c8)' },
+  ];
+
+  const MAT_COLORS = [
+    { id: 'warm',  name: 'Паспарту: Тёплое',  bg: '#f3efe6', bevel: '#dcd4c5' },
+    { id: 'polar', name: 'Паспарту: Белое',   bg: '#f7f8fa', bevel: '#e0e3e8' },
+    { id: 'cream', name: 'Паспарту: Крем',    bg: '#e8dcc6', bevel: '#cfc0a6' },
+    { id: 'gray',  name: 'Паспарту: Серое',   bg: '#d7d6d1', bevel: '#bebcb5' },
+    { id: 'dark',  name: 'Паспарту: Графит',  bg: '#222429', bevel: '#141519' },
+  ];
+
+  const BASE_SCENES = [
+    { id: 'aurora',     name: 'Ночное небо', sub: 'Северное сияние',         ico: ICONS.stars, ytId: null,          webUrl: null, startSec: 0 },
+    { id: 'aquarium',   name: 'Аквариум 4K', sub: 'Dream Aquarium · YouTube',ico: ICONS.fish,  ytId: 'HHi8qOtHnhE', webUrl: null, startSec: 12 },
+    { id: 'fireplace',  name: 'Камин 4K',    sub: 'Живой огонь · YouTube',   ico: ICONS.flame, ytId: 'k89ksrBBdX8', webUrl: null, startSec: 60 },
+    { id: 'gallery',    name: 'Картины',     sub: 'Режим Art Mode',          ico: ICONS.art,   ytId: null,          webUrl: null, startSec: 0 },
+  ];
+
+  let ARTWORKS = BASE_ARTWORKS.slice();
+  let SCENES = BASE_SCENES.slice();
+
+  function loadUserContent() {
+    let userArts = [];
+    let userScenes = [];
+    try {
+      if (window.AndroidTV && window.AndroidTV.getUserDataJson) {
+        const d = JSON.parse(window.AndroidTV.getUserDataJson() || '{}');
+        if (Array.isArray(d.artworks)) {
+          userArts = d.artworks.map(a => ({
+            id: a.id,
+            title: a.title || 'Моё фото',
+            artist: a.artist || 'Мои фото',
+            year: 'Мои',
+            url: 'user/art/' + a.file,
+            thumb: 'user/art/' + (a.thumb || a.file),
+            isUser: true
+          }));
+        }
+        if (Array.isArray(d.scenes)) {
+          userScenes = d.scenes.map(s => ({
+            id: s.id,
+            name: s.name || 'Моя сцена',
+            sub: s.sub || (s.type === 'youtube' ? 'YouTube 4K · Моя сцена' : 'HTML / Ссылка'),
+            ico: s.type === 'youtube' ? ICONS.scene : ICONS.globe,
+            ytId: s.type === 'youtube' ? s.ytId : null,
+            webUrl: s.type === 'web' ? s.url : null,
+            startSec: s.startSec || 0,
+            isUser: true
+          }));
+        }
+      }
+    } catch (e) {}
+    ARTWORKS = userArts.concat(BASE_ARTWORKS);
+    SCENES = BASE_SCENES.concat(userScenes);
+  }
+  loadUserContent();
+
+  const WIDGET_STYLES = [
+    { id: 'blur',   name: 'Blur стекло' },
+    { id: 'clean',  name: 'Прозрачный' },
+    { id: 'hidden', name: 'Скрыты' },
+  ];
+
+  const ART_TONES = [
+    { id: 'matte', name: 'Матовый' },
+    { id: 'vivid', name: 'Яркий' },
+    { id: 'night', name: 'Вечерний' },
+  ];
+
+  let cfg = {
+    scene: 'aquarium',
+    artIndex: 0,
+    frameSize: 'large',
+    frameMat: 'oak',
+    matColor: 'warm',
+    artTone: 'matte',
+    wStyle: 'blur',
+    showClock: true,
+    showCrypto: false,
+    showCalendar: false,
+    showWeather: false,
+    volume: 20,
+    videoSound: true,
+    slideshowSec: 900
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      cfg = Object.assign(cfg, saved);
+      if (typeof saved.volume !== 'number' || !isFinite(saved.volume)) {
+        cfg.volume = 20;
+      } else {
+        const v = Math.max(0, Math.min(100, Math.round(saved.volume)));
+        cfg.volume = v <= 0 ? 0 : Math.min(100, Math.max(20, Math.round(v / 20) * 20));
+      }
+      cfg.videoSound = cfg.volume > 0;
+    }
+  } catch (e) {}
+  if (!SCENES.some(s => s.id === cfg.scene)) cfg.scene = 'aquarium';
+
+  function saveCfg() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  let toastTimer = null;
+  function showToast(txt) {
+    const t = $('sceneToast');
+    t.textContent = txt;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1900);
+  }
+
+  let slideTimer = null;
+  function resetSlideTimer() {
+    if (slideTimer) clearInterval(slideTimer);
+    if (cfg.slideshowSec > 0) {
+      slideTimer = setInterval(() => {
+        if (cfg.scene === 'gallery' && !dockOpen) showArtwork(cfg.artIndex + 1, false);
+      }, cfg.slideshowSec * 1000);
+    }
+  }
+
+  let appPaused = false;
+  let activeYtId = null;
+  let ytSwitchTimer = null;
+  let ytVolTimer1 = null;
+  let ytVolTimer2 = null;
+  function sendYtCmd(frame, func, args) {
+    if (!frame || !frame.contentWindow) return;
+    try {
+      frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*');
+    } catch (e) {}
+  }
+  function applyYtVolume(frame) {
+    const vol = Math.max(0, Math.min(100, cfg.volume | 0));
+    if (vol <= 0) {
+      sendYtCmd(frame, 'mute', []);
+    } else {
+      sendYtCmd(frame, 'unMute', []);
+      sendYtCmd(frame, 'setVolume', [Math.max(1, Math.round(vol * 0.6))]);
+    }
+  }
+  function syncYouTube(ytId, startSec) {
+    const layer = $('ytLayer');
+    const frame = $('ytFrame');
+    clearTimeout(ytSwitchTimer);
+    clearTimeout(ytVolTimer1);
+    clearTimeout(ytVolTimer2);
+    if (!ytId || appPaused) {
+      layer.classList.remove('active');
+      if (activeYtId !== null) {
+        frame.onload = null;
+        frame.src = 'about:blank';
+        activeYtId = null;
+      }
+      return;
+    }
+    layer.classList.add('active');
+    const vol = Math.max(0, Math.min(100, cfg.volume | 0));
+    if (activeYtId !== ytId) {
+      const hadPrev = activeYtId !== null;
+      activeYtId = ytId;
+      const muteParam = vol > 0 ? '0' : '1';
+      const targetUrl = 'https://www.youtube.com/embed/' + ytId +
+        '?autoplay=1&mute=' + muteParam +
+        '&start=' + (startSec || 0) +
+        '&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&rel=0&playsinline=1' +
+        '&loop=1&playlist=' + ytId +
+        '&enablejsapi=1&origin=https://artframe.app';
+      frame.onload = () => {
+        if (activeYtId !== ytId || appPaused) return;
+        ytVolTimer1 = setTimeout(() => applyYtVolume(frame), 1100);
+        ytVolTimer2 = setTimeout(() => applyYtVolume(frame), 2600);
+      };
+      if (hadPrev) {
+        frame.src = 'about:blank';
+        ytSwitchTimer = setTimeout(() => {
+          if (activeYtId === ytId && !appPaused) frame.src = targetUrl;
+        }, 280);
+      } else {
+        frame.src = targetUrl;
+      }
+    } else if (frame.contentWindow) {
+      applyYtVolume(frame);
+    }
+  }
+
+  let activeWebUrl = null;
+  function syncWebPage(url) {
+    const layer = $('webLayer');
+    const frame = $('webFrame');
+    const clean = (!url || appPaused) ? '' : url;
+    if (window.AndroidTV && window.AndroidTV.setWebSceneUrl) {
+      layer.classList.remove('active');
+      if (activeWebUrl !== clean) {
+        activeWebUrl = clean;
+        window.AndroidTV.setWebSceneUrl(clean);
+      }
+      return;
+    }
+    if (!clean) {
+      layer.classList.remove('active');
+      if (activeWebUrl !== null) {
+        frame.src = 'about:blank';
+        activeWebUrl = null;
+      }
+      return;
+    }
+    layer.classList.add('active');
+    if (activeWebUrl !== clean) {
+      activeWebUrl = clean;
+      frame.src = clean;
+    }
+  }
+
+  function releaseGalleryBitmaps() {
+    shownArtUrl = '';
+    const a = $('artImgA'), b = $('artImgB');
+    a.classList.remove('show'); b.classList.remove('show');
+    a.removeAttribute('src'); b.removeAttribute('src');
+  }
+
+  function applyConfig() {
+    const sc = SCENES.find(x => x.id === cfg.scene) || SCENES[0];
+    const mc = MAT_COLORS.find(x => x.id === cfg.matColor) || MAT_COLORS[0];
+    const isVideo = Boolean(sc.ytId);
+    const isWeb = Boolean(sc.webUrl);
+    const isGallery = cfg.scene === 'gallery';
+    const isAurora = cfg.scene === 'aurora';
+    const isCanvas = isAurora;
+
+    cfg.videoSound = (cfg.volume | 0) > 0;
+
+    document.documentElement.classList.toggle('video-mode', isVideo);
+    document.documentElement.classList.toggle('web-mode', isWeb);
+    document.body.className = [
+      isVideo ? 'video-mode' : '',
+      isWeb ? 'web-mode' : '',
+      isCanvas ? 'canvas-mode' : '',
+      'art-tone-' + cfg.artTone,
+      'fsize-' + cfg.frameSize,
+      'fmat-' + cfg.frameMat
+    ].filter(Boolean).join(' ');
+
+    document.documentElement.style.setProperty('--mat-bg', mc.bg);
+    document.documentElement.style.setProperty('--mat-bevel', mc.bevel);
+
+    $('galleryLayer').classList.toggle('active', isGallery);
+    $('sceneCanvas').style.display = isAurora ? 'block' : 'none';
+    syncYouTube(sc.ytId, sc.startSec);
+    syncWebPage(sc.webUrl);
+
+    if (isGallery) {
+      showArtwork(cfg.artIndex, false);
+    } else {
+      releaseGalleryBitmaps();
+    }
+
+    if (typeof syncCanvasLoop === 'function') syncCanvasLoop(isCanvas && !appPaused);
+
+    $('widgetsLayer').className = 'wstyle-' + cfg.wStyle;
+    $('wClock').classList.toggle('off', !cfg.showClock);
+    $('wCrypto').classList.toggle('off', !cfg.showCrypto);
+    $('wCal').classList.toggle('off', !cfg.showCalendar);
+    $('wWeather').classList.toggle('off', !cfg.showWeather);
+
+    resetSlideTimer();
+    saveCfg();
+  }
+
+
+  // --- Gallery Artwork ---
+  let activeArtSlot = 0;
+  let shownArtUrl = '';
+  function showArtwork(idx, announce) {
+    const n = ARTWORKS.length;
+    cfg.artIndex = ((idx % n) + n) % n;
+    const art = ARTWORKS[cfg.artIndex];
+    if (announce) showToast(art.artist + ' — ' + art.title);
+    saveCfg();
+
+    const curImg = activeArtSlot === 0 ? $('artImgA') : $('artImgB');
+    if (shownArtUrl === art.url && curImg.classList.contains('show')) return;
+
+    const nextSlot = activeArtSlot === 0 ? 1 : 0;
+    const imgNext = nextSlot === 0 ? $('artImgA') : $('artImgB');
+    const imgPrev = activeArtSlot === 0 ? $('artImgA') : $('artImgB');
+
+    const reveal = () => {
+      imgNext.classList.add('show');
+      imgPrev.classList.remove('show');
+      activeArtSlot = nextSlot;
+      shownArtUrl = art.url;
+    };
+    imgNext.onload = reveal;
+    imgNext.src = art.url;
+    if (imgNext.complete && imgNext.naturalWidth > 0) reveal();
+  }
+
+  // --- Clock & Calendar ---
+  const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  const MONTHS_NOM = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const DAYS_RU = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+  let lastCalDay = -1;
+
+  function updateClockAndCal() {
+    const now = new Date();
+    $('clkHM').textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    $('clkDate').textContent = DAYS_RU[now.getDay()] + ', ' + now.getDate() + ' ' + MONTHS_GEN[now.getMonth()];
+    if (now.getDate() !== lastCalDay) {
+      lastCalDay = now.getDate();
+      renderCalendar(now);
+    }
+  }
+  function renderCalendar(now) {
+    const y = now.getFullYear(), m = now.getMonth(), today = now.getDate();
+    $('calMonth').textContent = MONTHS_NOM[m];
+    $('calYear').textContent = String(y);
+    const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const dows = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    let html = dows.map(d => '<div class="cal-dow">' + d + '</div>').join('');
+    for (let i = 0; i < firstDow; i++) html += '<div class="cal-day empty">.</div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const col = (firstDow + d - 1) % 7;
+      let cls = 'cal-day' + (col >= 5 ? ' wknd' : '') + (d === today ? ' today' : '');
+      html += '<div class="' + cls + '">' + d + '</div>';
+    }
+    $('calGrid').innerHTML = html;
+  }
+  updateClockAndCal();
+  setInterval(updateClockAndCal, 1000);
+
+  // --- Crypto (BTC, ETH, SOL, TON) ---
+  const COINS = [
+    { id: 'bitcoin', sym: 'BTC', okx: 'BTC-USDT' },
+    { id: 'ethereum', sym: 'ETH', okx: 'ETH-USDT' },
+    { id: 'solana', sym: 'SOL', okx: 'SOL-USDT' },
+    { id: 'the-open-network', sym: 'TON', okx: 'TON-USDT' },
+  ];
+  function fmtPrice(p) {
+    if (!isFinite(p)) return '—';
+    if (p >= 1000) return '$' + Math.round(p).toLocaleString('en-US');
+    if (p >= 10) return '$' + p.toFixed(2);
+    return '$' + p.toFixed(3);
+  }
+  function renderCoins(rows) {
+    $('cryptoGrid').innerHTML = rows.map(c => {
+      const up = c.chg >= 0;
+      const chgStr = (up ? '+' : '') + (isFinite(c.chg) ? c.chg.toFixed(1) : '0.0') + '%';
+      return '<div class="coin-item">' +
+        '<div class="coin-top"><span class="coin-sym">' + c.sym + '</span><span class="coin-chg ' + (up ? 'up' : 'dn') + '">' + chgStr + '</span></div>' +
+        '<div class="coin-price">' + fmtPrice(c.price) + '</div>' +
+      '</div>';
+    }).join('');
+  }
+  async function fetchCrypto() {
+    try {
+      const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,the-open-network&vs_currencies=usd&include_24hr_change=true');
+      if (!r.ok) throw new Error('cg');
+      const d = await r.json();
+      const rows = COINS.map(c => ({ sym: c.sym, price: d[c.id] ? d[c.id].usd : NaN, chg: d[c.id] ? d[c.id].usd_24h_change : 0 }));
+      if (rows.some(x => isFinite(x.price))) { renderCoins(rows); return; }
+    } catch (e) {}
+    try {
+      const rows = [];
+      for (const c of COINS) {
+        const r = await fetch('https://www.okx.com/api/v5/market/ticker?instId=' + c.okx);
+        const d = await r.json();
+        const t = d && d.data && d.data[0];
+        if (t) {
+          const last = parseFloat(t.last), open = parseFloat(t.open24h);
+          rows.push({ sym: c.sym, price: last, chg: open > 0 ? ((last - open) / open) * 100 : 0 });
+        }
+      }
+      if (rows.length) renderCoins(rows);
+    } catch (e) {}
+  }
+  fetchCrypto();
+  setInterval(fetchCrypto, 60000);
+
+  // --- Weather (Dnipro) ---
+  function wmoText(code) {
+    if (code === 0) return 'Ясно';
+    if (code <= 3) return 'Облачно';
+    if (code <= 48) return 'Туман';
+    if (code <= 67) return 'Дождь';
+    if (code <= 77) return 'Снег';
+    return 'Осадки';
+  }
+  async function fetchWeather() {
+    try {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=48.4647&longitude=35.0462&current=temperature_2m,weather_code&timezone=Europe/Kyiv');
+      const d = await r.json();
+      const cur = d && d.current;
+      if (!cur) return;
+      $('wTemp').textContent = (cur.temperature_2m > 0 ? '+' : '') + Math.round(cur.temperature_2m) + '°';
+      $('wSub').textContent = 'Днепр · ' + wmoText(cur.weather_code);
+    } catch (e) {}
+  }
+  fetchWeather();
+  setInterval(fetchWeather, 15 * 60000);
+
+  // =========================================================================
+  // ON-DEMAND GPU ENGINE: WEBGL 3D AQUARIUM (#glCanvas) & AURORA (#sceneCanvas)
+  // Allocated & ticked ONLY when active so Gallery / 4K Video use ZERO canvas RAM!
+  // =========================================================================
+  const canvas = $('sceneCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let W = 1, H = 1;
+  let rafId = null;
+
+  const stars = [];
+  for (let i = 0; i < 140; i++) {
+    stars.push({ x: Math.random(), y: Math.random() * 0.72, r: 0.7 + Math.random() * 1.8, p: Math.random() * 6.28 });
+  }
+
+  function drawAurora(t) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#040814'); bg.addColorStop(0.55, '#09182c'); bg.addColorStop(1, '#050b14');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    for (const s of stars) {
+      ctx.fillStyle = 'rgba(240,248,255,' + (0.35 + Math.sin(t * 2.1 + s.p) * 0.35) + ')';
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const bands = [
+      { y: 0.30, c1: 'rgba(16,185,129,0.28)', c2: 'rgba(6,182,212,0)', spd: 0.4, amp: 55 },
+      { y: 0.40, c1: 'rgba(56,189,248,0.20)', c2: 'rgba(139,92,246,0)', spd: 0.28, amp: 70 },
+    ];
+    for (let bi = 0; bi < bands.length; bi++) {
+      const b = bands[bi];
+      for (let x = 0; x <= W; x += 24) {
+        const nx = x / W;
+        const yBase = H * b.y + Math.sin(nx * 5.2 + t * b.spd + bi * 2) * b.amp + Math.cos(nx * 3.1 - t * 0.3) * 28;
+        const gh = 160 + Math.sin(nx * 8 + t) * 45;
+        const gr = ctx.createLinearGradient(x, yBase + gh * 0.4, x, yBase - gh);
+        gr.addColorStop(0, b.c2); gr.addColorStop(0.35, b.c1); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gr; ctx.fillRect(x, yBase - gh, 32, gh * 1.4);
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = '#04070e'; ctx.beginPath();
+    ctx.moveTo(0, H); ctx.lineTo(0, H * 0.82); ctx.lineTo(W * 0.16, H * 0.72); ctx.lineTo(W * 0.31, H * 0.81);
+    ctx.lineTo(W * 0.48, H * 0.69); ctx.lineTo(W * 0.68, H * 0.82); ctx.lineTo(W * 0.84, H * 0.71);
+    ctx.lineTo(W, H * 0.80); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  }
+
+  function resizeCanvas() {
+    if (cfg.scene === 'aurora') {
+      W = Math.min(window.innerWidth, 1280);
+      H = Math.min(window.innerHeight, 720);
+      canvas.width = W; canvas.height = H;
+    } else {
+      W = 1; H = 1;
+      canvas.width = 1; canvas.height = 1;
+    }
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function canvasLoop(ms) {
+    rafId = null;
+    if (appPaused || cfg.scene !== 'aurora') return;
+    drawAurora(ms * 0.001);
+    rafId = requestAnimationFrame(canvasLoop);
+  }
+
+  function syncCanvasLoop(active) {
+    resizeCanvas();
+    if (active) {
+      if (!rafId) rafId = requestAnimationFrame(canvasLoop);
+    } else if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  // Pause / resume hooks from Android MainActivity to free 4K MediaCodec & GPU RAM on exit!
+  window.onTvPause = function () {
+    appPaused = true;
+    syncCanvasLoop(false);
+    const sc = SCENES.find(x => x.id === cfg.scene);
+    if (sc && sc.ytId) syncYouTube(null, 0);
+    if (sc && sc.webUrl) syncWebPage(null);
+  };
+  window.onTvResume = function () {
+    if (!appPaused) return;
+    appPaused = false;
+    loadUserContent();
+    applyConfig();
+  };
+
+  // =========================================================================
+  // QR CODE UPLOAD MODAL & LIVE PHONE SYNC
+  // =========================================================================
+  let qrOpen = false;
+  function getUploadBaseUrl() {
+    try {
+      if (window.AndroidTV && window.AndroidTV.getUploadUrl) {
+        return window.AndroidTV.getUploadUrl();
+      }
+    } catch (e) {}
+    return 'http://192.168.31.144:8787';
+  }
+
+  function openQrModal(section) {
+    const base = getUploadBaseUrl();
+    const isScenes = section === 'scenes';
+    const url = isScenes ? (base + '/#scenes') : base;
+    $('qrTitle').textContent = isScenes ? 'Добавить сцену (YouTube / HTML)' : 'Загрузить фото или сцену';
+    $('qrUrlText').textContent = url;
+    if (window.ArtQR && window.ArtQR.toSvg) {
+      $('qrSvgBox').innerHTML = window.ArtQR.toSvg(url, 224);
+    }
+    closeDock();
+    qrOpen = true;
+    $('qrModal').classList.add('open');
+  }
+
+  function closeQrModal() {
+    qrOpen = false;
+    $('qrModal').classList.remove('open');
+  }
+
+  window.onUserContentChanged = function (action, itemId) {
+    loadUserContent();
+    if (action === 'art' && itemId) {
+      const idx = ARTWORKS.findIndex(a => a.id === itemId);
+      if (idx >= 0) {
+        closeQrModal();
+        cfg.scene = 'gallery';
+        cfg.artIndex = idx;
+        applyConfig();
+        showToast('Фото добавлено: ' + ARTWORKS[idx].title);
+      }
+    } else if (action === 'scene' && itemId) {
+      const sc = SCENES.find(s => s.id === itemId);
+      if (sc) {
+        closeQrModal();
+        cfg.scene = sc.id;
+        applyConfig();
+        showToast('Сцена добавлена: ' + sc.name);
+      }
+    } else {
+      if (!SCENES.some(s => s.id === cfg.scene)) cfg.scene = 'gallery';
+      if (cfg.artIndex >= ARTWORKS.length) cfg.artIndex = 0;
+      applyConfig();
+    }
+    if (dockOpen) renderDock();
+  };
+
+  // =========================================================================
+  // MODERN BLUR NAVIGATION DOCK
+  // =========================================================================
+  const TABS = [
+    { id: 'art',     label: 'Картины',   ico: ICONS.art },
+    { id: 'size',    label: 'Размер',    ico: ICONS.size },
+    { id: 'mat',     label: 'Материал',  ico: ICONS.mat },
+    { id: 'scenes',  label: 'Сцены',     ico: ICONS.scene },
+    { id: 'widgets', label: 'Настройки', ico: ICONS.widget },
+  ];
+
+  let dockOpen = false;
+  let dockClearTimer = null;
+  let focusRow = 1; // 0 = tabs, 1 = items
+  let tabIdx = 0;
+  let itemIdx = 0;
+  let items = [];
+
+  function getSysSaver() {
+    try {
+      if (window.AndroidTV && window.AndroidTV.getSystemScreensaver) {
+        return window.AndroidTV.getSystemScreensaver();
+      }
+    } catch (e) {}
+    return 'artframe';
+  }
+
+  function cycleWidgetStyle() {
+    const idx = WIDGET_STYLES.findIndex(x => x.id === cfg.wStyle);
+    const next = WIDGET_STYLES[(idx + 1) % WIDGET_STYLES.length];
+    cfg.wStyle = next.id;
+    if (cfg.wStyle !== 'hidden' && !cfg.showClock && !cfg.showCrypto && !cfg.showCalendar && !cfg.showWeather) {
+      cfg.showClock = true;
+    }
+    applyConfig();
+    showToast('Виджеты: ' + next.name);
+  }
+
+  const VOLUME_STEPS = [0, 20, 40, 60, 80, 100];
+  function fmtVolume(v) { return (v | 0) <= 0 ? 'Выкл' : ((v | 0) + '%'); }
+  function cycleVolume() {
+    const cur = cfg.volume | 0;
+    let next = VOLUME_STEPS[0];
+    for (let i = 0; i < VOLUME_STEPS.length; i++) {
+      if (VOLUME_STEPS[i] > cur) { next = VOLUME_STEPS[i]; break; }
+    }
+    cfg.volume = next;
+    applyConfig();
+    showToast('Громкость: ' + fmtVolume(next));
+  }
+
+
+  function buildItems() {
+    const tab = TABS[tabIdx].id;
+    if (tab === 'art') {
+      const list = [{
+        kind: 'opt', ico: ICONS.qr, name: '+ Загрузить фото', sub: 'С телефона по QR',
+        state: 'QR', stateOn: false, selected: false,
+        meta: 'Загрузите своё фото с телефона по <b>QR-коду</b>',
+        act: () => { openQrModal('art'); }
+      }];
+      for (let i = 0; i < ARTWORKS.length; i++) {
+        const a = ARTWORKS[i];
+        list.push({
+          kind: 'art', art: a,
+          selected: cfg.scene === 'gallery' && cfg.artIndex === i,
+          meta: a.isUser
+            ? ('<b>Мои фото</b> · ' + a.title)
+            : ('<b>' + a.artist + '</b> · ' + a.title + ' (' + a.year + ')'),
+          onFocus: () => { if (cfg.scene !== 'gallery') { cfg.scene = 'gallery'; applyConfig(); } showArtwork(i, false); },
+          act: () => { cfg.scene = 'gallery'; cfg.artIndex = i; applyConfig(); closeDock(); }
+        });
+      }
+      return list;
+    }
+    if (tab === 'size') {
+      return FRAME_SIZES.map(sz => ({
+        kind: 'size', sz,
+        selected: cfg.frameSize === sz.id,
+        meta: 'Размер рамки: <b>' + sz.name + '</b> · ' + sz.sub,
+        onFocus: () => { cfg.scene = 'gallery'; cfg.frameSize = sz.id; applyConfig(); },
+        act: () => { cfg.scene = 'gallery'; cfg.frameSize = sz.id; applyConfig(); showToast('Рамка: ' + sz.name); }
+      }));
+    }
+    if (tab === 'mat') {
+      const matItems = FRAME_MATERIALS.map(m => ({
+        kind: 'mat', m,
+        selected: cfg.frameMat === m.id,
+        meta: 'Материал рамки: <b>' + m.name + '</b> · ' + m.sub,
+        onFocus: () => { cfg.scene = 'gallery'; cfg.frameMat = m.id; if (cfg.frameSize === 'none') cfg.frameSize = 'medium'; applyConfig(); },
+        act: () => { cfg.scene = 'gallery'; cfg.frameMat = m.id; if (cfg.frameSize === 'none') cfg.frameSize = 'medium'; applyConfig(); showToast(m.name); }
+      }));
+      const curMc = MAT_COLORS.find(x => x.id === cfg.matColor) || MAT_COLORS[0];
+      matItems.push({
+        kind: 'opt', ico: ICONS.mat, name: curMc.name, sub: 'Нажмите для смены',
+        state: 'Цвет', selected: false, meta: 'Цвет внутреннего паспарту',
+        act: () => {
+          const i = MAT_COLORS.findIndex(x => x.id === cfg.matColor);
+          cfg.matColor = MAT_COLORS[(i + 1) % MAT_COLORS.length].id;
+          applyConfig();
+        }
+      });
+      return matItems;
+    }
+    if (tab === 'scenes') {
+      const list = SCENES.map(s => ({
+        kind: 'opt', ico: s.ico, name: s.name, sub: s.sub,
+        selected: cfg.scene === s.id,
+        state: cfg.scene === s.id ? 'Активно' : (s.isUser ? 'Моя' : ''),
+        stateOn: cfg.scene === s.id,
+        meta: 'Сцена: <b>' + s.name + '</b> · ' + s.sub,
+        act: () => { cfg.scene = s.id; applyConfig(); closeDock(); showToast(s.name); }
+      }));
+      list.push({
+        kind: 'opt', ico: ICONS.plus, name: '+ Добавить сцену', sub: 'YouTube / HTML по QR',
+        state: 'QR', stateOn: false, selected: false,
+        meta: 'Добавьте YouTube 4K или HTML-страницу с телефона по <b>QR-коду</b>',
+        act: () => { openQrModal('scenes'); }
+      });
+      return list;
+    }
+    // tab === 'widgets' (Настройки)
+    const ws = WIDGET_STYLES.find(x => x.id === cfg.wStyle) || WIDGET_STYLES[0];
+    const tn = ART_TONES.find(x => x.id === cfg.artTone) || ART_TONES[0];
+    const sysSaver = getSysSaver();
+    const isArtSaver = sysSaver === 'artframe';
+    return [
+      {
+        kind: 'opt', ico: ICONS.qr, name: 'Загрузка по QR', sub: 'Фото · YouTube · HTML',
+        state: 'Wi-Fi', stateOn: true, selected: false,
+        meta: 'Откройте QR-код для загрузки фото, видео YouTube и веб-виджетов с телефона',
+        act: () => { openQrModal('art'); }
+      },
+      {
+        kind: 'opt', ico: ICONS.vol, name: 'Громкость', sub: '20 · 40 · 60 · 80 · 100%',
+        state: fmtVolume(cfg.volume), stateOn: (cfg.volume | 0) > 0, selected: (cfg.volume | 0) > 0,
+        meta: 'Громкость звука: <b>' + fmtVolume(cfg.volume) + '</b> (Выкл / 20% / 40% / 60% / 80% / 100%)',
+        act: () => { cycleVolume(); }
+      },
+      {
+        kind: 'opt', ico: ICONS.tv, name: 'Заставка ТВ', sub: 'Спящий режим',
+        state: isArtSaver ? 'ArtFrame' : 'Google',
+        stateOn: isArtSaver,
+        selected: isArtSaver,
+        meta: 'Заставка спящего режима ТВ: <b>' + (isArtSaver ? 'ArtFrame TV' : 'Стандартная Google') + '</b>',
+        act: () => {
+          const next = isArtSaver ? 'google' : 'artframe';
+          const ok = window.AndroidTV && window.AndroidTV.setSystemScreensaver && window.AndroidTV.setSystemScreensaver(next);
+          showToast(ok ? ('Заставка ТВ: ' + (next === 'artframe' ? 'ArtFrame TV' : 'Google')) : 'Нет доступа к настройкам ТВ');
+        }
+      },
+      { kind: 'opt', ico: ICONS.clock,  name: 'Часы и дата',   sub: 'Текущее время',   state: cfg.showClock ? 'Вкл' : 'Выкл',    stateOn: cfg.showClock,    selected: cfg.showClock,    meta: 'Виджет часов и даты',       act: () => { cfg.showClock = !cfg.showClock; applyConfig(); } },
+      { kind: 'opt', ico: ICONS.crypto, name: 'Крипта',        sub: 'BTC · ETH · SOL · TON', state: cfg.showCrypto ? 'Вкл' : 'Выкл', stateOn: cfg.showCrypto, selected: cfg.showCrypto, meta: 'Живые курсы криптовалют', act: () => { cfg.showCrypto = !cfg.showCrypto; applyConfig(); } },
+      { kind: 'opt', ico: ICONS.cal,    name: 'Календарь',     sub: 'Текущий месяц',   state: cfg.showCalendar ? 'Вкл' : 'Выкл', stateOn: cfg.showCalendar, selected: cfg.showCalendar, meta: 'Виджет календаря',       act: () => { cfg.showCalendar = !cfg.showCalendar; applyConfig(); } },
+      { kind: 'opt', ico: ICONS.cloud,  name: 'Погода',        sub: 'Днепр',           state: cfg.showWeather ? 'Вкл' : 'Выкл',  stateOn: cfg.showWeather,  selected: cfg.showWeather,  meta: 'Погода в Днепре',        act: () => { cfg.showWeather = !cfg.showWeather; applyConfig(); } },
+      { kind: 'opt', ico: ICONS.glass,  name: 'Стиль виджетов',sub: 'Или кнопка OK',   state: ws.name,                           stateOn: cfg.wStyle !== 'hidden', selected: false, meta: 'Blur стекло / Прозрачный / Скрыты (кнопка OK)', act: () => { cycleWidgetStyle(); } },
+      { kind: 'opt', ico: ICONS.sun,    name: 'Тон экрана',    sub: 'Калибровка Art',  state: tn.name,                           stateOn: false, selected: false, meta: 'Тон экрана для картин', act: () => { const i = ART_TONES.findIndex(x => x.id === cfg.artTone); cfg.artTone = ART_TONES[(i + 1) % ART_TONES.length].id; applyConfig(); } },
+    ];
+  }
+
+  function renderDock() {
+    $('dockTabs').innerHTML = TABS.map((t, i) => {
+      const cls = 'd-tab' + (i === tabIdx ? ' active' : '') + (focusRow === 0 && i === tabIdx ? ' focus' : '');
+      return '<div class="' + cls + '" data-ti="' + i + '">' + t.ico + '<span>' + t.label + '</span></div>';
+    }).join('');
+
+    items = buildItems();
+    if (itemIdx >= items.length) itemIdx = items.length - 1;
+    if (itemIdx < 0) itemIdx = 0;
+
+    $('dockStrip').innerHTML = items.map((it, i) => {
+      const isFoc = focusRow === 1 && i === itemIdx;
+      const cls = (it.selected ? ' selected' : '') + (isFoc ? ' focus' : '');
+      if (it.kind === 'art') {
+        const badge = it.art.isUser ? '<span class="t-badge">Мои</span>' : '';
+        return '<div class="tile-art' + cls + '" data-ii="' + i + '">' +
+          '<img src="' + (it.art.thumb || it.art.url) + '" decoding="async" alt="">' +
+          badge +
+          '<div class="t-cap">' + it.art.title + '</div></div>';
+      }
+      if (it.kind === 'size') {
+        return '<div class="tile-opt' + cls + '" data-ii="' + i + '">' +
+          '<div class="sz-icon sz-' + it.sz.id + '"><div class="sz-in"></div></div>' +
+          '<div><div class="to-name">' + it.sz.name + '</div><div class="to-sub">' + it.sz.sub + '</div></div></div>';
+      }
+      if (it.kind === 'mat') {
+        return '<div class="tile-opt' + cls + '" data-ii="' + i + '">' +
+          '<div class="mat-swatch" style="background:' + it.m.swatch + '"></div>' +
+          '<div><div class="to-name">' + it.m.name + '</div><div class="to-sub">' + it.m.sub + '</div></div></div>';
+      }
+      return '<div class="tile-opt' + cls + '" data-ii="' + i + '">' +
+        '<div class="to-top">' + it.ico + (it.state ? '<span class="to-state' + (it.stateOn ? ' on' : '') + '">' + it.state + '</span>' : '') + '</div>' +
+        '<div><div class="to-name">' + it.name + '</div><div class="to-sub">' + it.sub + '</div></div></div>';
+    }).join('');
+
+    const foc = $('dockStrip').querySelector('.focus');
+    if (foc) foc.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+    $('dockTabs').querySelectorAll('.d-tab').forEach(n => {
+      n.onclick = () => { tabIdx = parseInt(n.dataset.ti, 10); itemIdx = 0; focusRow = 0; renderDock(); };
+    });
+    $('dockStrip').querySelectorAll('[data-ii]').forEach(n => {
+      n.onclick = () => { itemIdx = parseInt(n.dataset.ii, 10); focusRow = 1; items[itemIdx].act(); if (dockOpen) renderDock(); };
+    });
+  }
+
+  function openDock() {
+    clearTimeout(dockClearTimer);
+    dockOpen = true;
+    if (cfg.scene === 'gallery') {
+      tabIdx = 0;
+      itemIdx = cfg.artIndex + 1;
+
+    } else {
+      tabIdx = 3;
+      itemIdx = Math.max(0, SCENES.findIndex(s => s.id === cfg.scene));
+    }
+    focusRow = 1;
+    renderDock();
+    $('blurDock').classList.add('open');
+  }
+
+  function closeDock() {
+    dockOpen = false;
+    $('blurDock').classList.remove('open');
+    clearTimeout(dockClearTimer);
+    dockClearTimer = setTimeout(() => {
+      if (!dockOpen) $('dockStrip').innerHTML = '';
+    }, 300);
+  }
+
+  window.onTvKey = function (key) {
+    if (qrOpen) {
+      if (key === 'BACK' || key === 'OK' || key === 'MENU') closeQrModal();
+      return;
+    }
+    if (!dockOpen) {
+      if (key === 'UP' || key === 'DOWN' || key === 'MENU') {
+        openDock();
+      } else if (key === 'OK') {
+        cycleWidgetStyle();
+      } else if (key === 'RIGHT' || key === 'LEFT') {
+        const dir = key === 'RIGHT' ? 1 : -1;
+        if (cfg.scene === 'gallery') {
+          showArtwork(cfg.artIndex + dir, true);
+        } else {
+          const idx = SCENES.findIndex(s => s.id === cfg.scene);
+          const next = SCENES[((idx + dir) % SCENES.length + SCENES.length) % SCENES.length];
+          cfg.scene = next.id;
+          applyConfig();
+          showToast(next.name);
+        }
+      } else if (key === 'BACK') {
+        if (window.AndroidTV && window.AndroidTV.exitApp) window.AndroidTV.exitApp();
+      }
+      return;
+    }
+
+    if (key === 'BACK' || key === 'MENU') { closeDock(); return; }
+    if (key === 'UP')   { focusRow = 0; renderDock(); return; }
+    if (key === 'DOWN') { focusRow = 1; renderDock(); return; }
+
+    if (focusRow === 0) {
+      if (key === 'LEFT')  { tabIdx = (tabIdx - 1 + TABS.length) % TABS.length; itemIdx = 0; renderDock(); }
+      else if (key === 'RIGHT') { tabIdx = (tabIdx + 1) % TABS.length; itemIdx = 0; renderDock(); }
+      else if (key === 'OK') { focusRow = 1; renderDock(); }
+      return;
+    }
+
+    if (key === 'LEFT' || key === 'RIGHT') {
+      const dir = key === 'RIGHT' ? 1 : -1;
+      itemIdx = (itemIdx + dir + items.length) % items.length;
+      if (items[itemIdx] && items[itemIdx].onFocus) items[itemIdx].onFocus();
+      renderDock();
+    } else if (key === 'OK') {
+      if (items[itemIdx]) {
+        items[itemIdx].act();
+        if (dockOpen) renderDock();
+      }
+    }
+  };
+
+  $('qrModal').addEventListener('click', closeQrModal);
+
+  window.addEventListener('keydown', (e) => {
+    const map = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Enter: 'OK', Escape: 'BACK', Backspace: 'BACK', m: 'MENU', M: 'MENU' };
+    if (map[e.key]) { e.preventDefault(); window.onTvKey(map[e.key]); }
+  });
+
+  $('stage').addEventListener('click', () => {
+    if (dockOpen) closeDock();
+    else openDock();
+  });
+
+  applyConfig();
+})();
+</script>
+</body>
+</html>
