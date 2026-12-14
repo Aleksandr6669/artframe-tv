@@ -18,7 +18,6 @@ public class MainActivity extends Activity {
         host = new FrameWebViewHelper.Host(this, () -> runOnUiThread(this::finish), false);
         setContentView(host.getRootView());
         host.getWebView().requestFocus();
-        BootReceiver.triggerTailscaleVpn(getApplicationContext());
     }
 
     private void hideSystemUI() {
